@@ -1,0 +1,167 @@
+name: Release
+run-name: Release ${{ github.ref_name }} by ${{ github.actor }}
+
+# Cut a release by pushing a tag that matches VERSION on main, e.g. for VERSION 1.0.18:
+#   git tag v1.0.18 origin/main && git push origin v1.0.18
+# (or create the tag from the GitHub Releases page, targeting main).
+# The tag must match VERSION at the tagged commit and sit on main. Build, tests and detekt run
+# first; then the plugin goes to the Gradle Plugin Portal, a GitHub release is created, and
+# VERSION on main is bumped to the next patch (1.0.18 -> 1.0.19). Without the Plugin Portal secrets that step is
+# skipped with a warning and the rest still runs.
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check tag against VERSION and main
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags must look like v1.2.3 (got '$TAG')."
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$VERSION" != "$FILE_VERSION" ]; then
+            echo "::error::Tag $TAG does not match VERSION ($FILE_VERSION) at the tagged commit. Tag v$FILE_VERSION instead."
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points at a commit that is not on main."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build-check:
+    needs: verify-tag
+    uses: violabs/public-cicd/.github/workflows/gradle-build.yml@main
+    with:
+      java-version: '21'
+
+  detekt-check:
+    needs: build-check
+    uses: violabs/public-cicd/.github/workflows/gradle-detekt.yml@main
+    with:
+      java-version: '21'
+
+  unit-tests:
+    needs: build-check
+    uses: violabs/public-cicd/.github/workflows/gradle-unit-tests.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      java-version: '21'
+      coverage-enabled: true
+      min-coverage-overall: 90
+      add-pr-coverage-comment: false
+
+  publish:
+    name: Publish
+    needs: [ verify-tag, detekt-check, unit-tests ]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish.yml
+    with:
+      mode: release
+    secrets: inherit
+
+  github-release:
+    name: GitHub release
+    needs: [ verify-tag, publish ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub release
+        env:
+          TAG: ${{ github.ref_name }}
+          PORTAL: ${{ needs.publish.outputs.plugin-portal }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists (created in the GitHub UI); leaving it as is."
+            exit 0
+          fi
+          PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$TAG" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            NOTES=$(git log "${PREV_TAG}..${TAG}" --pretty=format:"- %s" --no-merges)
+          else
+            NOTES=$(git log "$TAG" --pretty=format:"- %s" --no-merges -20)
+          fi
+          if [ "$PORTAL" = skipped ]; then
+            NOTES="${NOTES}"$'\n\n'"Not published to the Gradle Plugin Portal (secrets not set up yet)."
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes "${NOTES}"
+
+  bump-version:
+    name: Bump to next patch version
+    needs: [ verify-tag, publish ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Bump VERSION on main
+        env:
+          RELEASED: ${{ needs.verify-tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          CURRENT="$(tr -d '[:space:]' < VERSION)"
+          if [ "$CURRENT" != "$RELEASED" ]; then
+            echo "::warning::VERSION on main is $CURRENT, not the released $RELEASED; leaving it alone."
+            exit 0
+          fi
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$RELEASED"
+          NEXT="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          echo "$NEXT" > VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "chore: bump version to ${NEXT} [skip ci]"
+          git push origin HEAD:main
+          echo "Bumped VERSION from $RELEASED to $NEXT" >> "$GITHUB_STEP_SUMMARY"
+
+  notify-discord:
+    name: Notify Discord
+    needs: [ verify-tag, publish, github-release, bump-version ]
+    if: always()
+    uses: violabs/public-cicd/.github/workflows/notify-discord.yml@main
+    with:
+      runs-on: ubuntu-latest
+      workflow_name: ${{ github.workflow }}
+      build_result: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
+      version: ${{ needs.verify-tag.outputs.version || '' }}
+      custom_description: ${{ needs.publish.outputs.plugin-portal == 'published' && 'Released to the Gradle Plugin Portal' || 'Released on GitHub (Plugin Portal skipped)' }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.PUBLIC_RELEASE_DISCORD_WEBHOOK }}

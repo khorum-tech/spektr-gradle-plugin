@@ -1,63 +1,21 @@
-name: Merge Main - Bump & Publish
-run-name: Bump & Publish by ${{ github.actor }}
+name: Merge Main - Coverage & Sonar
+run-name: Main baseline by ${{ github.actor }}
 
+# Releases no longer happen on merge: push a vX.Y.Z tag that matches VERSION to run
+# release.yml. To test publishing by hand, run publish.yml from the Actions tab.
 on:
   push:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      bump-version:
-        description: 'Bump the patch version before publishing'
-        type: boolean
-        default: true
 
 concurrency:
   group: merge-main
   cancel-in-progress: false
 
 jobs:
-  version:
-    if: >-
-      github.event_name == 'push' ||
-      github.event.inputs.bump-version == 'true'
-    uses: violabs/public-cicd/.github/workflows/version-bump.yml@main
-    permissions:
-      contents: write
-
-  publish:
-    needs: version
-    if: always() && !failure() && !cancelled()
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.read-version.outputs.version }}
-    steps:
-      - name: Checkout latest
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Read version
-        id: read-version
-        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Java & Gradle
-        uses: violabs/public-cicd/.github/actions/setup-java-gradle@main
-        with:
-          java-version: '21'
-
-      - name: Publish to DigitalOcean Spaces
-        run: ./gradlew uploadToDigitalOceanSpaces --no-daemon
-        env:
-          DO_SPACES_API_KEY: ${{ secrets.DO_SPACES_API_KEY }}
-          DO_SPACES_SECRET: ${{ secrets.DO_SPACES_SECRET }}
-          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
-          GPG_SIGNING_PASSWORD: ${{ secrets.GPG_SIGNING_PASSWORD }}
-
   coverage-and-sonar:
     name: Coverage & SonarCloud (main baseline)
-    needs: publish
-    if: always() && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -86,46 +44,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-  release:
-    needs: [ version, publish ]
-    if: always() && needs.publish.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout latest
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Create release tag
-        env:
-          VERSION: ${{ needs.publish.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          PREV_TAG=$(git tag --sort=-v:refname | head -n 1)
-          if [ -n "$PREV_TAG" ]; then
-            NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges)
-          else
-            NOTES=$(git log --pretty=format:"- %s" --no-merges -20)
-          fi
-          gh release create "v${VERSION}" \
-            --title "v${VERSION}" \
-            --notes "${NOTES}" \
-            --target main
-
-  notify-discord:
-    name: Notify Discord
-    needs: [ version, publish, release, coverage-and-sonar ]
-    if: always()
-    uses: violabs/public-cicd/.github/workflows/notify-discord.yml@main
-    with:
-      runs-on: ubuntu-latest
-      workflow_name: ${{ github.workflow }}
-      build_result: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
-      version: ${{ needs.publish.outputs.version || '' }}
-      custom_description: Published to open-reliquary
-    secrets:
-      DISCORD_WEBHOOK_URL: ${{ secrets.PUBLIC_RELEASE_DISCORD_WEBHOOK }}

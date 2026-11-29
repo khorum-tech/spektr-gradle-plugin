@@ -94,6 +94,32 @@ The `cacheAndVersionJar` task uses SHA-256 hashing to detect changes:
 2. **JAR exists but contents changed** - Increments the patch version in the version file, removes the old JAR, and copies the new one
 3. **No changes** - Skips the copy entirely
 
+## Publishing
+
+Releases go to the [Gradle Plugin Portal](https://plugins.gradle.org) with the
+`com.gradle.plugin-publish` plugin.
+
+**Cut a release:** `VERSION` on `main` holds the next version. Push a matching tag:
+
+```bash
+git fetch origin && git tag v$(cat VERSION) origin/main && git push origin v$(cat VERSION)
+```
+
+`release.yml` checks the tag matches `VERSION` and is on `main`, runs the build, tests and detekt,
+publishes to the Plugin Portal, creates the GitHub release, and bumps `VERSION` on `main` to the
+next patch. Until the Plugin Portal secrets exist, that step is skipped with a warning. The first
+publish of the plugin id goes through a manual review on the Portal.
+
+**Test the setup by hand:** Actions → **Publish** → Run workflow.
+
+- `dry-run` builds the plugin jar, sources, javadoc, POM and plugin marker into a throwaway local
+  repo and attaches them to the run (signed when `GPG_SIGNING_KEY` is set). Needs no account.
+- `validate` runs `publishPlugins --validate-only`, which checks the keys and plugin metadata
+  without publishing.
+
+Secrets (repo or `khorum-tech` org level): `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`
+(a Plugin Portal API key); optionally `GPG_SIGNING_KEY` and `GPG_SIGNING_PASSWORD`.
+
 ## License
 
 MIT
