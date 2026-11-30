@@ -82,6 +82,35 @@ tasks.withType<Sign>().configureEach {
 	onlyIf { !providers.gradleProperty("signingInMemoryKey").orNull.isNullOrBlank() }
 }
 
+publishing {
+	publications.withType<MavenPublication>().configureEach {
+		pom {
+			name.set("Spektr Plugin")
+			description.set("Configures Spektr endpoint modules in Gradle projects.")
+			url.set("https://github.com/khorum-tech/spektr-gradle-plugin")
+			licenses {
+				license {
+					name.set("MIT License")
+					url.set("https://opensource.org/license/mit")
+				}
+			}
+			developers {
+				developer {
+					id.set("khorum-oss")
+					name.set("Khorum OSS Team")
+					email.set("khorum.oss@gmail.com")
+					organization.set("Khorum OSS")
+				}
+			}
+			scm {
+				url.set("https://github.com/khorum-tech/spektr-gradle-plugin")
+				connection.set("scm:git:https://github.com/khorum-tech/spektr-gradle-plugin.git")
+				developerConnection.set("scm:git:ssh://git@github.com/khorum-tech/spektr-gradle-plugin.git")
+			}
+		}
+	}
+}
+
 detekt {
 	buildUponDefaultConfig = true
 	allRules = false
