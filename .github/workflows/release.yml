@@ -1,12 +1,12 @@
 name: Release
 run-name: Release ${{ github.ref_name }} by ${{ github.actor }}
 
-# Cut a release by pushing a tag that matches VERSION on main, e.g. for VERSION 1.0.18:
-#   git tag v1.0.18 origin/main && git push origin v1.0.18
+# Cut a release by pushing a tag that matches VERSION on main, e.g. for VERSION 1.1.0:
+#   git tag v1.1.0 origin/main && git push origin v1.1.0
 # (or create the tag from the GitHub Releases page, targeting main).
 # The tag must match VERSION at the tagged commit and sit on main. Build, tests and detekt run
 # first; then the plugin goes to the Gradle Plugin Portal, a GitHub release is created, and
-# VERSION on main is bumped to the next patch (1.0.18 -> 1.0.19). Without the Plugin Portal
+# VERSION on main is bumped to the next patch (1.1.0 -> 1.1.1). Without the Plugin Portal
 # secrets that step is skipped with a warning and the rest still runs.
 # The shared steps live in khorum-tech/public-cicd.
 on:
