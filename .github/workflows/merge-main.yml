@@ -16,31 +16,8 @@ concurrency:
 jobs:
   coverage-and-sonar:
     name: Coverage & SonarCloud (main baseline)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Setup Java & Gradle
-        uses: violabs/public-cicd/.github/actions/setup-java-gradle@main
-        with:
-          java-version: '21'
-
-      - name: Generate Kover XML report
-        run: ./gradlew koverXmlReport --no-daemon
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: build/reports/kover/report.xml
-          fail_ci_if_error: false
-
-      - name: SonarCloud Scan
-        run: ./gradlew sonar --no-daemon
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-coverage-upload.yml@main
+    with:
+      ref: main
+      sonar-enabled: true
+    secrets: inherit

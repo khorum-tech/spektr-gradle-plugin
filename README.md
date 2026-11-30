@@ -110,6 +110,9 @@ publishes to the Plugin Portal, creates the GitHub release, and bumps `VERSION` 
 next patch. Until the Plugin Portal secrets exist, that step is skipped with a warning. The first
 publish of the plugin id goes through a manual review on the Portal.
 
+The workflows call the shared reusable workflows in
+[khorum-tech/public-cicd](https://github.com/khorum-tech/public-cicd).
+
 **Test the setup by hand:** Actions → **Publish** → Run workflow.
 
 - `dry-run` builds the plugin jar, sources, javadoc, POM and plugin marker into a throwaway local
