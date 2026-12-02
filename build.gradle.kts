@@ -1,18 +1,11 @@
-import org.khorum.oss.plugins.open.publishing.digitalocean.domain.uploadToDigitalOceanSpaces
-import org.khorum.oss.plugins.open.publishing.mavengenerated.domain.mavenGeneratedArtifacts
-import org.khorum.oss.plugins.open.secrets.getPropertyOrEnv
-import kotlin.apply
-
 plugins {
 	kotlin("jvm") version "2.3.0"
 	id("dev.detekt") version "2.0.0-alpha.2"
 	id("org.jetbrains.kotlinx.kover") version "0.7.6"
 	id("org.sonarqube") version "7.0.0.6105"
-	id("org.khorum.oss.plugins.open.secrets") version "1.0.0"
-	id("org.khorum.oss.plugins.open.publishing.maven-generated-artifacts") version "1.0.3"
-	id("org.khorum.oss.plugins.open.publishing.digital-ocean-spaces") version "1.0.3"
-	id("org.khorum.oss.plugins.open.pipeline") version "1.0.0"
 	`kotlin-dsl`
+	id("com.gradle.plugin-publish") version "2.2.1"
+	signing
 }
 
 group = "org.khorum.oss.plugins.open.spektr"
@@ -56,57 +49,65 @@ java {
 }
 
 gradlePlugin {
+	website = "https://github.com/khorum-tech/spektr-gradle-plugin"
+	vcsUrl = "https://github.com/khorum-tech/spektr-gradle-plugin.git"
+
 	plugins {
 		create("spektrPlugin") {
 			id = "org.khorum.oss.plugins.open.spektr"
-			version = version.toString()
 			implementationClass = "org.khorum.oss.plugins.open.spektr.SpektrPlugin"
+			displayName = "Spektr Plugin"
+			description = "Configures Spektr endpoint modules in Gradle projects."
+			tags = listOf("spektr", "mock-server", "testing", "kotlin")
 		}
 	}
 }
 
-digitalOceanSpacesPublishing {
-	bucket = "open-reliquary"
-	accessKey = project.getPropertyOrEnv("spaces.key", "DO_SPACES_API_KEY")
-	secretKey = project.getPropertyOrEnv("spaces.secret", "DO_SPACES_SECRET")
-	publishedVersion = version.toString()
-	isPlugin = true
-	pluginId = "org.khorum.oss.plugins.open.spektr"
-	dryRun = false
+// Releases go to the Gradle Plugin Portal (`publishPlugins`), which reads the
+// gradle.publish.key / gradle.publish.secret properties or the GRADLE_PUBLISH_KEY /
+// GRADLE_PUBLISH_SECRET environment variables. Signing is optional on the Portal; artifacts
+// are signed only when a key is supplied (CI passes ORG_GRADLE_PROJECT_signingInMemoryKey).
+signing {
+	val signingKey = providers.gradleProperty("signingInMemoryKey").orNull
+	val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword").orNull
+
+	isRequired = false
+
+	if (!signingKey.isNullOrBlank()) {
+		useInMemoryPgpKeys(signingKey, signingPassword ?: "")
+	}
 }
 
-tasks.uploadToDigitalOceanSpaces?.apply {
-	val task: Task = tasks.mavenGeneratedArtifacts ?: throw Exception("mavenGeneratedArtifacts task not found")
-	dependsOn(task)
+tasks.withType<Sign>().configureEach {
+	onlyIf { !providers.gradleProperty("signingInMemoryKey").orNull.isNullOrBlank() }
 }
 
-mavenGeneratedArtifacts {
-	publicationName = "digitalOceanSpaces"  // Must match the name expected by the DO Spaces plugin
-	withDokka = false  // Dokka V2 is incompatible with the V1 task names this plugin uses
-	name = "Spektr Plugin"
-	description = """
-            A plugin for configuring Spektr endpoints in Gradle projects.
-        """
-	websiteUrl = "https://github.com/khorum-oss/spektr/tree/main/plugins"
-
-	licenses {
-		license {
-			name = "MIT License"
-			url = "https://opensource.org/license/mit"
+publishing {
+	publications.withType<MavenPublication>().configureEach {
+		pom {
+			name.set("Spektr Plugin")
+			description.set("Configures Spektr endpoint modules in Gradle projects.")
+			url.set("https://github.com/khorum-tech/spektr-gradle-plugin")
+			licenses {
+				license {
+					name.set("MIT License")
+					url.set("https://opensource.org/license/mit")
+				}
+			}
+			developers {
+				developer {
+					id.set("khorum-oss")
+					name.set("Khorum OSS Team")
+					email.set("khorum.oss@gmail.com")
+					organization.set("Khorum OSS")
+				}
+			}
+			scm {
+				url.set("https://github.com/khorum-tech/spektr-gradle-plugin")
+				connection.set("scm:git:https://github.com/khorum-tech/spektr-gradle-plugin.git")
+				developerConnection.set("scm:git:ssh://git@github.com/khorum-tech/spektr-gradle-plugin.git")
+			}
 		}
-	}
-
-	developers {
-		developer {
-			id = "khorum-oss"
-			name = "Khorum OSS Team"
-			email = "khorum.oss@gmail.com"
-			organization = "Khorum OSS"
-		}
-	}
-
-	scm {
-		connection.set("https://github.com/khorum-oss/spektr-gradle-plugin.git")
 	}
 }
 

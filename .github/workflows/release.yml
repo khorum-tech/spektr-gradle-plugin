@@ -1,0 +1,88 @@
+name: Release
+run-name: Release ${{ github.ref_name }} by ${{ github.actor }}
+
+# Publishes a release. Start one with the Create Release workflow (Actions tab), which tags
+# VERSION on main as vX.Y.Z, creates the GitHub release and starts this workflow on that tag.
+# A release published from the GitHub Releases page (tag matching VERSION, targeting main)
+# runs it too. Build, tests and detekt run first; then the plugin goes to the Gradle Plugin Portal, and
+# VERSION on main is bumped to the next patch (1.1.0 -> 1.1.1). Without the Plugin Portal
+# secrets that step is skipped with a warning and the rest still runs.
+# The shared steps live in khorum-tech/public-cicd.
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    uses: khorum-tech/public-cicd/.github/workflows/release-verify-tag.yml@main
+
+  build-check:
+    needs: verify-tag
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-build.yml@main
+    with:
+      java-version: '21'
+
+  detekt-check:
+    needs: build-check
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-detekt.yml@main
+    with:
+      java-version: '21'
+
+  unit-tests:
+    needs: build-check
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-unit-tests.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      java-version: '21'
+      coverage-enabled: true
+      min-coverage-overall: 90
+      add-pr-coverage-comment: false
+
+  publish:
+    needs: [ verify-tag, detekt-check, unit-tests ]
+    permissions:
+      contents: read
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-plugin-portal-publish.yml@main
+    with:
+      mode: release
+    secrets: inherit
+
+  github-release:
+    needs: [ verify-tag, publish ]
+    permissions:
+      contents: write
+    uses: khorum-tech/public-cicd/.github/workflows/github-release.yml@main
+    with:
+      extra-notes: ${{ needs.publish.outputs.plugin-portal == 'skipped' && 'Not published to the Gradle Plugin Portal (secrets not set up yet).' || '' }}
+
+  bump-version:
+    needs: [ verify-tag, publish ]
+    permissions:
+      contents: write
+    uses: khorum-tech/public-cicd/.github/workflows/version-bump.yml@main
+    with:
+      ref: main
+      bump-type: patch
+      only-if-version: ${{ needs.verify-tag.outputs.version }}
+
+  notify-discord:
+    name: Notify Discord
+    needs: [ verify-tag, publish, github-release, bump-version ]
+    if: always()
+    uses: khorum-tech/public-cicd/.github/workflows/notify-discord.yml@main
+    with:
+      runs-on: ubuntu-latest
+      workflow_name: ${{ github.workflow }}
+      build_result: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
+      version: ${{ needs.verify-tag.outputs.version || '' }}
+      gradle_plugin_id: org.khorum.oss.plugins.open.spektr
+      custom_description: ${{ needs.publish.outputs.plugin-portal == 'published' && 'Released to the Gradle Plugin Portal' || 'Released on GitHub (Plugin Portal skipped)' }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.PUBLIC_RELEASE_DISCORD_WEBHOOK }}
