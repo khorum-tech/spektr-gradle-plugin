@@ -82,6 +82,7 @@ jobs:
       workflow_name: ${{ github.workflow }}
       build_result: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
       version: ${{ needs.verify-tag.outputs.version || '' }}
+      gradle_plugin_id: org.khorum.oss.plugins.open.spektr
       custom_description: ${{ needs.publish.outputs.plugin-portal == 'published' && 'Released to the Gradle Plugin Portal' || 'Released on GitHub (Plugin Portal skipped)' }}
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.PUBLIC_RELEASE_DISCORD_WEBHOOK }}
