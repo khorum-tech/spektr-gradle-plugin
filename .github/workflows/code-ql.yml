@@ -14,4 +14,4 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: khorum-tech/public-cicd/.github/workflows/gradle-codeql.yml@main
+    uses: khorum-tech/public-cicd/.github/workflows/gradle-codeql.yml@8b113ba7b1bfa802f039e52a77b7c42235e115d6 # public-cicd main (PR 8 merge)

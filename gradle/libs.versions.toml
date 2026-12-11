@@ -1,0 +1,23 @@
+[versions]
+kotlin = "2.3.0"
+detekt = "2.0.0-alpha.2"
+kover = "0.9.4"
+sonarqube = "7.0.0.6105"
+plugin-publish = "2.2.1"
+shadow = "9.3.1"
+kotlin-logging = "4.0.0-beta-2"
+mockk = "1.13.8"
+
+[libraries]
+kotlin-logging = { module = "io.github.microutils:kotlin-logging", version.ref = "kotlin-logging" }
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+sonarqube = { id = "org.sonarqube", version.ref = "sonarqube" }
+plugin-publish = { id = "com.gradle.plugin-publish", version.ref = "plugin-publish" }
