@@ -5,14 +5,14 @@ A Gradle plugin for building and versioning [Spektr](https://github.com/khorum-o
 
 ## Requirements
 
-- Gradle 8.0+
+- Gradle 9.0+ (the bundled [Shadow](https://github.com/GradleUp/shadow) 9.3.1 needs it)
 - Java 21+
 
 ## Features
 
 - **Shadow JAR packaging** - Produces a fat JAR with all dependencies, excluding Spektr DSL classes (which are provided by the server at runtime)
 - **Automatic version management** - Reads the version from a file and auto-increments the patch version when JAR contents change
-- **Docker JAR caching** - Copies versioned JARs to a configurable directory (e.g. `docker/jars`) and skips unchanged builds via SHA-256 hash comparison
+- **Docker JAR caching** - Copies versioned JARs to a configurable directory (e.g. `docker/jars`) and skips unchanged builds by comparing SHA-256 hashes with the JAR already there
 - **Service file merging** - Merges `META-INF/services` files so `EndpointModule` implementations are discovered correctly
 
 ## Installation
@@ -88,11 +88,27 @@ Create a version file (default `version.txt`) in your module directory containin
 
 ## How Versioning Works
 
-The `cacheAndVersionJar` task uses SHA-256 hashing to detect changes:
+The `cacheAndVersionJar` task compares the SHA-256 hash of the built JAR with the JAR it last put
+in the output directory:
 
-1. **No existing JAR** - Copies the built JAR to the output directory as-is
-2. **JAR exists but contents changed** - Increments the patch version in the version file, removes the old JAR, and copies the new one
-3. **No changes** - Skips the copy entirely
+1. **No JAR yet** - Copies the built JAR to the output directory under the current version.
+2. **Contents changed** - Increments the patch version in the version file, copies the new JAR and
+   then removes the old one.
+3. **No changes** - Skips the copy.
+4. **The copy in the output directory was changed or damaged** - Copies the build output back
+   under the same version, without a version bump.
+
+Each module records the JAR it owns in `<jarBaseName>.spektr-state` in the output directory, so
+modules that share a directory only ever touch their own JAR, even when one `jarBaseName` starts
+with another (`claims` and `claims-life`). Two modules with the same `jarBaseName` in one directory
+fail the build with a message naming the module that owns it. Directories written by plugin 1.1.x
+(a `<jarBaseName>.sha256` file) are taken over on the first run.
+
+The version file must hold `MAJOR.MINOR.PATCH`, optionally with a suffix such as `-SNAPSHOT`,
+which is kept when the version is bumped (`1.2.3-SNAPSHOT` becomes `1.2.4-SNAPSHOT`). The version
+is checked before anything is changed. The new JAR is written and checked first, and the old JAR
+and the old version file stay in place until the update has succeeded, so a failed run leaves the
+last working JAR behind.
 
 ## Publishing
 
@@ -106,21 +122,28 @@ page, with a tag matching `VERSION` on `main`, starts it too.
 
 `release.yml` checks the tag matches `VERSION` and is on `main`, runs the build, tests and detekt,
 publishes to the Plugin Portal, creates the GitHub release, and bumps `VERSION` on `main` to the
-next patch. Until the Plugin Portal secrets exist, that step is skipped with a warning. The first
-publish of the plugin id goes through a manual review on the Portal.
+next patch. The release fails if the Plugin Portal keys are missing, and the GitHub release and the
+version bump only run after the Portal took the release.
+
+Publishing runs in the `gradle-plugin-portal` GitHub environment, so its protection rules decide
+who can release. Allow `v*` tags (for `release.yml`) and `main` (for a manual `validate`) in its
+deployment rules.
 
 The workflows call the shared reusable workflows in
-[khorum-tech/public-cicd](https://github.com/khorum-tech/public-cicd).
+[khorum-tech/public-cicd](https://github.com/khorum-tech/public-cicd), pinned to a reviewed commit.
+Each job gets only the secrets it needs.
 
 **Test the setup by hand:** Actions → **Publish** → Run workflow.
 
 - `dry-run` builds the plugin jar, sources, javadoc, POM and plugin marker into a throwaway local
   repo and attaches them to the run (signed when `GPG_SIGNING_KEY` is set). Needs no account.
-- `validate` runs `publishPlugins --validate-only`, which checks the keys and plugin metadata
-  without publishing.
+- `validate` runs `publishPlugins --validate-only` in the `gradle-plugin-portal` environment, which
+  checks the keys and plugin metadata without publishing.
 
 Secrets (repo or `khorum-tech` org level): `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`
-(a Plugin Portal API key); optionally `GPG_SIGNING_KEY` and `GPG_SIGNING_PASSWORD`.
+(a Plugin Portal API key); optionally `GPG_SIGNING_KEY` and `GPG_SIGNING_PASSWORD`. A release
+also uses `VERSION_BOT_PRIVATE_KEY` to show the new version on khorum.org, and the pull request
+checks use `CODECOV_TOKEN` and `SONAR_TOKEN`.
 
 ## License
 
