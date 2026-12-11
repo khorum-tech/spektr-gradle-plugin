@@ -1,45 +1,33 @@
 plugins {
-	kotlin("jvm") version "2.3.0"
-	id("dev.detekt") version "2.0.0-alpha.2"
-	id("org.jetbrains.kotlinx.kover") version "0.7.6"
-	id("org.sonarqube") version "7.0.0.6105"
+	alias(libs.plugins.kotlin.jvm)
+	alias(libs.plugins.detekt)
+	alias(libs.plugins.kover)
+	alias(libs.plugins.sonarqube)
 	`kotlin-dsl`
-	id("com.gradle.plugin-publish") version "2.2.1"
+	alias(libs.plugins.plugin.publish)
 	signing
 }
 
 group = "org.khorum.oss.plugins.open.spektr"
 version = file("VERSION").readText().trim()
 
-
-buildscript {
-	repositories {
-		mavenCentral()
-	}
-	dependencies {
-		classpath(kotlin("gradle-plugin", version = "2.0.20"))
-	}
-}
-
 repositories {
 	mavenCentral()
 }
 
 dependencies {
-	implementation("io.github.microutils:kotlin-logging:4.0.0-beta-2")
+	implementation(libs.kotlin.logging)
 
-	implementation("com.gradleup.shadow:shadow-gradle-plugin:9.3.1")
+	implementation(libs.shadow.gradle.plugin)
 
-	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-	testImplementation("io.mockk:mockk:1.13.8") // For mocking in Kotlin
+	testImplementation(libs.kotlin.test.junit5)
+	testRuntimeOnly(libs.junit.platform.launcher)
+	testImplementation(libs.mockk)
 	testImplementation(gradleTestKit())
 }
 
-// Disable Kover instrumentation globally to avoid race condition
-// with kover-agent.args file during parallel builds (Kover 0.7.x bug)
-extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension> {
-	disable()
+tasks.test {
+	useJUnitPlatform()
 }
 
 java {

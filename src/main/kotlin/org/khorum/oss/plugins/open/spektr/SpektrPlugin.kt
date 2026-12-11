@@ -33,7 +33,7 @@ class SpektrPlugin : Plugin<Project> {
             jarFile.set(shadowJarTask.flatMap { it.archiveFile })
             jarBaseName.set(baseName)
             versionFile.set(layout.projectDirectory.file(ext.apiProvider().versionFile))
-            currentVersion.set(versionFile.asFile.get().readText().trim())
+            currentVersion.set(providers.fileContents(versionFile).asText.map { it.trim() })
             dockerJarsDir.set(rootProject.layout.projectDirectory.dir(ext.apiProvider().dockerJarsDir))
 
             dependsOn(shadowJarTask)
