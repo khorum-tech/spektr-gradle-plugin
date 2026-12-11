@@ -57,7 +57,7 @@ internal class JarCache(
             sha256(ownedJar) -> {
                 if (state.sha256 != builtHash || state.owner != owner || legacyHashFile.exists()) {
                     writeState(State(owner, ownedJar.name, builtHash))
-                    legacyHashFile.delete()
+                    discard(legacyHashFile)
                 }
                 log("No changes detected for $baseName — skipping")
                 Outcome.UNCHANGED
@@ -106,20 +106,23 @@ internal class JarCache(
             versionChange?.let { writeVersion(it.file, it.next.toString() + trailingNewline(it.previousText)) }
             committed = true
         } finally {
-            staged.delete()
+            discard(staged)
             if (!committed) {
                 if (stateWritten) restoreState(previousState)
-                if (placed) target.delete()
+                if (placed) discard(target)
                 if (backup.exists()) moveIntoPlace(backup, target)
             }
-            backup.delete()
+            discard(backup)
         }
 
         log("Copied $targetName to ${outputDir.path}")
-        legacyHashFile.delete()
-        if (previousJar != null && previousJar != target && !previousJar.delete()) {
-            log("Could not remove the previous JAR ${previousJar.name}; remove it by hand")
-        }
+        discard(legacyHashFile)
+        if (previousJar != null && previousJar != target) discard(previousJar)
+    }
+
+    /** Deletes a file this task owns, and says so when it can't, so a leftover never goes unnoticed. */
+    private fun discard(file: File) {
+        if (!removeIfPresent(file)) log("Could not remove ${file.name} from ${outputDir.path}; remove it by hand")
     }
 
     private data class State(val owner: String?, val jar: String, val sha256: String)
@@ -150,7 +153,7 @@ internal class JarCache(
     }
 
     private fun restoreState(previous: String?) {
-        if (previous == null) stateFile.delete() else writeText(stateFile, previous)
+        if (previous == null) discard(stateFile) else writeText(stateFile, previous)
     }
 
     companion object {
@@ -181,9 +184,12 @@ internal class JarCache(
                 temp.writeText(text)
                 moveIntoPlace(temp, file)
             } finally {
-                temp.delete()
+                if (!removeIfPresent(temp)) temp.deleteOnExit()
             }
         }
+
+        /** True once the file is gone, whether it was deleted now or never existed. */
+        private fun removeIfPresent(file: File): Boolean = !file.exists() || file.delete()
 
         private fun moveIntoPlace(source: File, target: File) {
             try {
