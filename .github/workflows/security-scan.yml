@@ -1,0 +1,29 @@
+name: Security Scan
+
+# Checks the dependencies for known vulnerabilities on pull requests to main, on release tags,
+# every Monday and on demand. The steps live in khorum-tech/public-cicd (security-scan.yml).
+# Pull requests get one comment that marks the findings they add; the other runs keep one open
+# "Security scan" issue up to date and close it when a run is clean.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  security:
+    permissions:
+      actions: read
+      contents: write          # Gradle dependency graph for Dependabot alerts
+      security-events: write   # findings to the Security tab
+      pull-requests: write     # the PR comment
+      issues: write            # the "Security scan" issue
+    uses: khorum-tech/public-cicd/.github/workflows/security-scan.yml@de015de9ef14862410583e2d7b61949f0f74e0ba # public-cicd main (PR 10 merge)
+    with:
+      java-version: '21'
