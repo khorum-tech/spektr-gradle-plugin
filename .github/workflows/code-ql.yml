@@ -15,3 +15,7 @@ jobs:
       contents: read
       security-events: write
     uses: khorum-tech/public-cicd/.github/workflows/gradle-codeql.yml@c1e58a9da3221548a9a2db0b5b6e85bf2539cbe6 # public-cicd main (PR 11 merge)
+    with:
+      # The shared setup restores build/ from the cache, which can leave every compile up to date
+      # so CodeQL sees no code; rerunning the tasks makes it watch a real compile.
+      gradle-args: --rerun-tasks
