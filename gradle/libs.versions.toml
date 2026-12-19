@@ -1,5 +1,6 @@
 [versions]
-kotlin = "2.5.0"
+# Held below 2.4.30 until CodeQL supports newer Kotlin (it fails the scan on 2.5.0).
+kotlin = "2.3.0"
 detekt = "2.0.0-alpha.7"
 kover = "0.9.11"
 sonarqube = "7.6.0.18749"

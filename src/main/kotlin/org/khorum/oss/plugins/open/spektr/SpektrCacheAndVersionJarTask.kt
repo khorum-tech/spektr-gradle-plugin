@@ -8,6 +8,8 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
@@ -19,6 +21,7 @@ import org.gradle.work.DisableCachingByDefault
 abstract class SpektrCacheAndVersionJarTask : DefaultTask() {
 
     @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
     abstract val jarFile: RegularFileProperty
 
     @get:Input
@@ -29,6 +32,7 @@ abstract class SpektrCacheAndVersionJarTask : DefaultTask() {
     abstract val currentVersion: Property<String>
 
     @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
     abstract val versionFile: RegularFileProperty
 
     @get:OutputDirectory

@@ -149,7 +149,8 @@ internal class JarCache(
     }
 
     private fun writeState(state: State) {
-        writeText(stateFile, "owner=${state.owner}\njar=${state.jar}\nsha256=${state.sha256}\n")
+        val lines = listOf("owner=${state.owner}", "jar=${state.jar}", "sha256=${state.sha256}")
+        writeText(stateFile, lines.joinToString(separator = "\n", postfix = "\n"))
     }
 
     private fun restoreState(previous: String?) {
