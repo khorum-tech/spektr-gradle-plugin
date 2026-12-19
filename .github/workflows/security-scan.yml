@@ -24,6 +24,6 @@ jobs:
       security-events: write   # findings to the Security tab
       pull-requests: write     # the PR comment
       issues: write            # the "Security scan" issue
-    uses: khorum-tech/public-cicd/.github/workflows/security-scan.yml@c1e58a9da3221548a9a2db0b5b6e85bf2539cbe6 # public-cicd main (PR 11 merge)
+    uses: khorum-tech/public-cicd/.github/workflows/security-scan.yml@a33e971510f57ddbf7d88eddbda1dd8026152e08 # public-cicd main (PR 13 merge)
     with:
       java-version: '21'
