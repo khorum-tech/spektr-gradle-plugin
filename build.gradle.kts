@@ -12,6 +12,8 @@ group = "org.khorum.oss.plugins.open.spektr"
 version = file("VERSION").readText().trim()
 
 repositories {
+	// Google's Maven Central mirror first, as in settings.gradle.kts; Central stays as the fallback.
+	maven("https://maven-central.storage-download.googleapis.com/maven2/")
 	mavenCentral()
 }
 

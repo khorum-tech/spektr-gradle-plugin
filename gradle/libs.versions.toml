@@ -1,12 +1,13 @@
 [versions]
+# Held below 2.4.30 until CodeQL supports newer Kotlin (it fails the scan on 2.5.0).
 kotlin = "2.3.0"
-detekt = "2.0.0-alpha.2"
-kover = "0.9.4"
-sonarqube = "7.0.0.6105"
+detekt = "2.0.0-alpha.7"
+kover = "0.9.11"
+sonarqube = "7.6.0.18749"
 plugin-publish = "2.2.1"
-shadow = "9.3.1"
+shadow = "9.6.1"
 kotlin-logging = "4.0.0-beta-2"
-mockk = "1.13.8"
+mockk = "1.14.13"
 
 [libraries]
 kotlin-logging = { module = "io.github.microutils:kotlin-logging", version.ref = "kotlin-logging" }
